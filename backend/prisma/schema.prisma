@@ -1,0 +1,119 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  RETAILER
+  WHOLESALER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  REJECTED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+model User {
+  user_id   String   @id @default(uuid())
+  name      String
+  role      Role
+  phone     String   @unique
+  email     String   @unique
+  password  String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relationships
+  stocks    Stock[]
+  orders    Order[]
+  payments  Payment[]
+  orderItems OrderItem[]
+}
+
+model Medicine {
+  medicine_id String   @id @default(uuid())
+  name        String
+  brand       String
+  salt        String
+  category    String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  stocks      Stock[]
+  orderItems  OrderItem[]
+}
+
+model Stock {
+  stock_id      String   @id @default(uuid())
+  wholesaler_id String
+  medicine_id   String
+  price         Float
+  discount      Float
+  scheme        String?   // e.g. "Buy 10 Get 1"
+  quantity      Int
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  wholesaler User     @relation(fields: [wholesaler_id], references: [user_id])
+  medicine   Medicine @relation(fields: [medicine_id], references: [medicine_id])
+
+  @@unique([wholesaler_id, medicine_id])
+}
+
+model Order {
+  order_id      String      @id @default(uuid())
+  retailer_id   String
+  status        OrderStatus @default(PENDING)
+  total_amount  Float
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  retailer      User        @relation(fields: [retailer_id], references: [user_id])
+  orderItems    OrderItem[]
+  payments      Payment[]
+}
+
+model OrderItem {
+  order_item_id String   @id @default(uuid())
+  order_id      String
+  medicine_id   String
+  wholesaler_id String
+  quantity      Int
+  price_at_time Float
+  discount_at_time Float
+  scheme_at_time String?
+
+  order         Order    @relation(fields: [order_id], references: [order_id])
+  medicine      Medicine @relation(fields: [medicine_id], references: [medicine_id])
+  wholesaler    User     @relation(fields: [wholesaler_id], references: [user_id])
+}
+
+model Payment {
+  payment_id    String        @id @default(uuid())
+  order_id      String
+  user_id       String
+  amount        Float
+  status        PaymentStatus @default(PENDING)
+  method        String        // UPI, card, etc.
+  transactionId String?
+  createdAt     DateTime      @default(now())
+
+  order Order @relation(fields: [order_id], references: [order_id])
+  user  User  @relation(fields: [user_id], references: [user_id])
+}
